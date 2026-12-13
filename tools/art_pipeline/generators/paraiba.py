@@ -212,7 +212,7 @@ if wanted("barraca"):
         x = 270 + i * 22
         sp.poly([(x, 367), (x + 9, 367), (x + 4.5, 376)], FLAGS[i])
     sp.rect(304, 352, 356, 366, "#2a8a4a", r=1.5).rect(305.5, 353.5, 354.5, 364.5, "#ffe04a", r=1)   # placa
-    sp.text(330, 359.2, "FORRÓ", 8.5, "#c0262a")
+    sp.text(330, 359.2, "JAMPA", 8.5, "#c0262a")
     right_shade(sp, 360, 412, 297, base + 1, 40)
     sp.ink(0.5, INKC)
     art.put(sp)
