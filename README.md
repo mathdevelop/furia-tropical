@@ -80,6 +80,10 @@ art/          camadas HD dos cenários e sprite sheets dos lutadores (opcional; 
 tools/art_pipeline/  geradores em Python (uv) e validação da arte
 ```
 
+## Licença
+
+Distribuído sob a [licença MIT](LICENSE). Você pode usar, copiar, modificar e distribuir o código livremente, desde que mantenha o aviso de copyright.
+
 ---
 
 ## English
@@ -93,3 +97,4 @@ tools/art_pipeline/  geradores em Python (uv) e validação da arte
 - **Audio:** regional music (funk, boom bap, rock, forró) and SFX synthesized live with the Web Audio API. There are no audio files and no copyright issues.
 - **Controls:** P1 uses `WASD` + `G H B N` (guard `F`); P2 uses the arrow keys + `U I J K` (guard `L`). The special move is `↓ ↘ →` + punch. See the tables above.
 - **Run locally:** `npm install`, then `npm run dev` or `npm run build`.
+- **License:** [MIT](LICENSE). You may use, copy, modify and distribute it freely, as long as the copyright notice is kept.
