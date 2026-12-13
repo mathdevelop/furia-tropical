@@ -1,3 +1,4 @@
+import { preloadArt } from './art/loader';
 import { WebAudioEngine } from './audio/webAudioEngine';
 import { VIEW_H, VIEW_W } from './engine/constants';
 import { Game } from './engine/game';
@@ -12,6 +13,9 @@ if (!(el instanceof HTMLCanvasElement)) throw new Error('canvas #game não encon
 const canvas: HTMLCanvasElement = el;
 const ctx = canvas.getContext('2d');
 if (!ctx) throw new Error('Canvas 2D indisponível');
+
+// arte externa opcional (art/): carrega em segundo plano; até lá vale o desenho procedural
+preloadArt();
 
 const game = new Game(STAGES, new WebAudioEngine(), new Input(window));
 

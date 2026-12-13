@@ -1,0 +1,111 @@
+{
+  "image": "sheet.webp",
+  "frameWidth": 427,
+  "frameHeight": 362,
+  "anchorX": 207,
+  "anchorY": 341,
+  "scale": 0.5,
+  "facing": "right",
+  "smoothing": true,
+  "animations": {
+    "idle": {
+      "row": 0,
+      "frames": 4,
+      "fps": 6
+    },
+    "walk": {
+      "row": 1,
+      "frames": 6,
+      "fps": 10
+    },
+    "walkBack": {
+      "row": 2,
+      "frames": 6,
+      "fps": 10
+    },
+    "jump": {
+      "row": 3,
+      "frames": 3,
+      "fps": 8
+    },
+    "crouch": {
+      "row": 4,
+      "frames": 2,
+      "fps": 20
+    },
+    "block": {
+      "row": 5,
+      "frames": 2,
+      "fps": 20
+    },
+    "crouchBlock": {
+      "row": 6,
+      "frames": 2,
+      "fps": 20
+    },
+    "hurt": {
+      "row": 7,
+      "frames": 3,
+      "fps": 10
+    },
+    "crouchHurt": {
+      "row": 8,
+      "frames": 2,
+      "fps": 10
+    },
+    "knockdown": {
+      "row": 9,
+      "frames": 4,
+      "fps": 8
+    },
+    "down": {
+      "row": 10,
+      "frames": 3,
+      "fps": 8
+    },
+    "lp": {
+      "row": 11,
+      "frames": 4
+    },
+    "hp": {
+      "row": 12,
+      "frames": 6
+    },
+    "lk": {
+      "row": 13,
+      "frames": 5
+    },
+    "hk": {
+      "row": 14,
+      "frames": 6
+    },
+    "clp": {
+      "row": 15,
+      "frames": 4
+    },
+    "chp": {
+      "row": 16,
+      "frames": 6
+    },
+    "clk": {
+      "row": 17,
+      "frames": 5
+    },
+    "chk": {
+      "row": 18,
+      "frames": 6
+    },
+    "jl": {
+      "row": 19,
+      "frames": 3
+    },
+    "jh": {
+      "row": 20,
+      "frames": 4
+    },
+    "special": {
+      "row": 21,
+      "frames": 6
+    }
+  }
+}

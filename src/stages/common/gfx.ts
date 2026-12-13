@@ -1,4 +1,5 @@
 import type { Camera } from '../../types/game';
+import { artImageAny } from '../../art/loader';
 import { snap } from './pixel';
 
 export { hash } from './pixel';
@@ -17,6 +18,7 @@ export const PIX = 2 / 3;
  */
 export class Layer {
   private img: HTMLCanvasElement | null = null;
+  private art: string | null = null;
 
   constructor(
     private readonly x: number, private readonly y: number,
@@ -30,7 +32,31 @@ export class Layer {
     return snap((cam.x - 800) * (1 - this.f));
   }
 
+  /**
+   * Liga a camada a `art/stages/<key>.png|.webp|.jpg`. Quando a imagem existe e já carregou, ela é
+   * esticada sobre o mesmo retângulo de mundo (x, y, w, h), com suavização, no lugar do desenho procedural.
+   */
+  useArt(key: string): this {
+    this.art = key;
+    LAYER_TARGETS.set(key, { x: this.x, y: this.y, w: this.w, h: this.h, parallax: this.f });
+    return this;
+  }
+
+  /** true quando a arte HD desta camada existe e já carregou (para esconder sprites procedurais que ela substitui). */
+  hdActive(): boolean {
+    return this.art !== null && artImageAny(`stages/${this.art}`) !== null;
+  }
+
   draw(ctx: CanvasRenderingContext2D, cam: Camera): void {
+    const hd = this.art ? artImageAny(`stages/${this.art}`) : null;
+    if (hd) {
+      const prev = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(hd, this.x + (cam.x - 800) * (1 - this.f), this.y, this.w, this.h);
+      ctx.imageSmoothingEnabled = prev;
+      return;
+    }
     if (!this.img) {
       const c = document.createElement('canvas');
       c.width = Math.ceil(this.w * this.res);
@@ -46,4 +72,12 @@ export class Layer {
     }
     ctx.drawImage(this.img, this.x + this.offset(cam), this.y, this.w, this.h);
   }
+}
+
+/** Retângulos de mundo das camadas que aceitam arte HD (chave -> área), para documentação/ferramentas. */
+export const LAYER_TARGETS = new Map<string, { x: number; y: number; w: number; h: number; parallax: number }>();
+
+/** Liga as camadas de um cenário a `art/stages/<stageId>/<nome>.png`. */
+export function bindStageArt(stageId: string, layers: Record<string, Layer>): void {
+  for (const [name, layer] of Object.entries(layers)) layer.useArt(`${stageId}/${name}`);
 }

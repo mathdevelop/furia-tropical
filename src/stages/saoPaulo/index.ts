@@ -1,13 +1,18 @@
 import type { Camera, Stage } from '../../types/game';
 import { ARENA_W } from '../../engine/constants';
-import { FLOOR_Y, X0, X1 } from '../common/gfx';
+import { bindStageArt, FLOOR_Y, X0, X1 } from '../common/gfx';
 import { Confetti } from '../common/confetti';
 import { Crowd, randomLook, type Person } from '../common/people';
 import { carSet, drawCarSpr } from '../common/vehicles';
-import { drawGlow, hash, pxRect, snap } from '../common/pixel';
+import { drawGlow, drawSoftGlow, hash, pxRect, snap } from '../common/pixel';
 import { drawStrip, makeStrip } from '../common/strips';
 import { bridgeLayer, drawBridgeLights } from './bridge';
 import { farSky, nearSky, propsLayer, riverLayer, roadLayer, skyLayer, RIVER_TOP, WALK_TOP } from './paint';
+
+// arte HD opcional: art/stages/saopaulo/{sky,skylineFar,skylineNear,river,bridge,road,props}.png
+bindStageArt('saopaulo', {
+  sky: skyLayer, skylineFar: farSky, skylineNear: nearSky, river: riverLayer, bridge: bridgeLayer, road: roadLayer, props: propsLayer,
+});
 
 interface Car { x: number; lane: 0 | 1; color: string; truck: boolean; i: number; w: number }
 
@@ -58,7 +63,8 @@ export function createSaoPaulo(): Stage {
       const sm = ctx.imageSmoothingEnabled;
       ctx.imageSmoothingEnabled = false;
       skyLayer.draw(ctx, cam);
-      for (let i = 0; i < 18; i++) {
+      // estrelas piscando só no céu procedural (o céu HD já as traz)
+      for (let i = 0; i < 18 && !skyLayer.hdActive(); i++) {
         if (Math.sin(t * 2 + i * 1.9) > -0.2) pxRect(ctx, X0 + hash(i * 3.7) * (X1 - X0), -90 + hash(i * 9.1) * 190, i % 4 ? 1.5 : 3, i % 4 ? 1.5 : 3, '#ffffff');
       }
       farSky.draw(ctx, cam);
@@ -70,22 +76,25 @@ export function createSaoPaulo(): Stage {
       }
       ctx.globalAlpha = 1;
       bridgeLayer.draw(ctx, cam);
-      drawBridgeLights(ctx, t, bridgeLayer.offset(cam));
+      drawBridgeLights(ctx, t, bridgeLayer.offset(cam), bridgeLayer.hdActive());
       roadLayer.draw(ctx, cam);
-      // trânsito engarrafado: avanço mínimo, faróis e lanternas piscando
+      // trânsito engarrafado: avanço mínimo, faróis e lanternas piscando.
+      // Com a avenida HD os carros já vêm pintados nela: ficam parados e só as luzes animam.
+      const hdRoad = roadLayer.hdActive();
+      const glow = hdRoad ? drawSoftGlow : drawGlow;
       for (const car of cars) {
         if (Math.abs(car.x - cam.x) > 780) continue;
         const big = car.lane === 1;
         const y = car.lane === 0 ? 402 : 423;
         const face = car.lane === 0 ? -1 : 1;
-        const x = car.x + snap(Math.sin(t * 0.25 + car.i * 0.9) * 5);
-        drawCarSpr(ctx, carSet(car.color, car.truck, big), x, y, face);
+        const x = car.x + (hdRoad ? 0 : snap(Math.sin(t * 0.25 + car.i * 0.9) * 5));
+        if (!hdRoad) drawCarSpr(ctx, carSet(car.color, car.truck, big), x, y, face);
         const half = car.w / 2;
         const ly = y - (car.truck ? 9 : 6) * (big ? 3 : 2.4);
         const brake = 0.6 + 0.4 * Math.sin(t * 2.2 + car.i * 2.1);
         const gr = big ? 8 : 6;
-        drawGlow(ctx, '#ff2a20', gr, x - face * half, ly, brake);
-        drawGlow(ctx, '#fff0b0', gr + 2, x + face * half, ly, 0.7 + 0.2 * Math.sin(t * 5 + car.i));
+        glow(ctx, '#ff2a20', gr, x - face * half, ly, brake);
+        glow(ctx, '#fff0b0', gr + 2, x + face * half, ly, 0.7 + 0.2 * Math.sin(t * 5 + car.i));
         ctx.globalAlpha = 0.22 * brake;
         pxRect(ctx, x - face * half - 3, y + 3, 9, 1.5, '#ff3a30');
         ctx.globalAlpha = 0.18;
@@ -93,7 +102,7 @@ export function createSaoPaulo(): Stage {
         ctx.globalAlpha = 1;
       }
       propsLayer.draw(ctx, cam);
-      crowd.draw(ctx, t);
+      if (!propsLayer.hdActive()) crowd.draw(ctx, t); // a torcida HD já vem na camada de adereços
       confetti.draw(ctx);
       ctx.imageSmoothingEnabled = sm;
     },

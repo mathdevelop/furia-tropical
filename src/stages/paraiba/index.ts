@@ -1,6 +1,6 @@
 import type { Camera, Stage } from '../../types/game';
 import { ARENA_W } from '../../engine/constants';
-import { FLOOR_Y, X0, X1 } from '../common/gfx';
+import { bindStageArt, FLOOR_Y, X0, X1 } from '../common/gfx';
 import { Crowd, randomLook, type Person } from '../common/people';
 import { Dog, Musician } from '../common/performers';
 import { drawSpr, hash, snap } from '../common/pixel';
@@ -8,7 +8,11 @@ import { cloudSpr } from '../common/props';
 import { drawStrip, makeStrip } from '../common/strips';
 import { buntingLayer, FLAG_LIST, makeFlagSprites } from './bunting';
 import { barracaLayer, makeJangada, sandLayer, SAND_TOP, seaLayer, skyLayer } from './paint';
+import { drawJangadaHd } from './jangadaHd';
 import { makeCrowns, palmTop, PALMS, trunkLayer } from './palms';
+
+// arte HD opcional: art/stages/paraiba/{sky,sea,sand,barraca,trunks,bunting}.png
+bindStageArt('paraiba', { sky: skyLayer, sea: seaLayer, sand: sandLayer, barraca: barracaLayer, trunks: trunkLayer, bunting: buntingLayer });
 
 /** Orla da Paraíba: mar verde-azulado, falésia, coqueiros, jangada, bandeirinhas e forró — em pixel art. */
 export function createParaiba(): Stage {
@@ -51,7 +55,8 @@ export function createParaiba(): Stage {
       const sm = ctx.imageSmoothingEnabled;
       ctx.imageSmoothingEnabled = false;
       skyLayer.draw(ctx, cam);
-      for (let i = 0; i < 4; i++) drawSpr(ctx, clouds[i], ((i * 620 + t * (5 + i)) % 2600) - 500 + (cam.x - 800) * 0.15, 150 + (i % 2) * 36);
+      // nuvens, copas, plateia, sanfoneiro, cachorro e bandeirinhas em pixel só sem a arte HD equivalente
+      if (!skyLayer.hdActive()) for (let i = 0; i < 4; i++) drawSpr(ctx, clouds[i], ((i * 620 + t * (5 + i)) % 2600) - 500 + (cam.x - 800) * 0.15, 150 + (i % 2) * 36);
       seaLayer.draw(ctx, cam);
       const off = seaLayer.offset(cam);
       for (let k = 0; k < 6; k++) {
@@ -59,7 +64,9 @@ export function createParaiba(): Stage {
         drawStrip(ctx, waves[k], X0, X1, 312 + k * 11 + snap(Math.sin(t * 0.9 + k) * 3), -off + t * (12 + k * 5) * (k & 1 ? -1 : 1));
       }
       ctx.globalAlpha = 1;
-      drawSpr(ctx, jangada, 1010 + off + Math.sin(t * 0.15) * 40, 354 + Math.sin(t * 1.6) * 2.5);
+      const jx = 1010 + off + Math.sin(t * 0.15) * 40, jy = 354 + Math.sin(t * 1.6) * 2.5;
+      if (seaLayer.hdActive()) drawJangadaHd(ctx, jx, jy);
+      else drawSpr(ctx, jangada, jx, jy);
       sandLayer.draw(ctx, cam);
       const roll = snap(Math.sin(t * 1.1) * 4);
       ctx.globalAlpha = 0.92;
@@ -68,18 +75,21 @@ export function createParaiba(): Stage {
       drawStrip(ctx, foam[1], X0, X1, SAND_TOP - 15 + roll, -off * 0.5 - t * 11);
       ctx.globalAlpha = 1;
       trunkLayer.draw(ctx, cam);
-      for (const p of PALMS) {
+      const hdPalms = trunkLayer.hdActive();
+      for (const p of hdPalms ? [] : PALMS) {
         const [tx, ty] = palmTop(p);
         const frame = Math.round(2 + Math.sin(t * 1.4 + p.phase) * 2);
         drawSpr(ctx, crowns[p.s > 1 ? 1 : 0][Math.max(0, Math.min(4, frame))], tx, ty);
       }
       barracaLayer.draw(ctx, cam);
-      crowd.draw(ctx, t);
-      sanfoneiro.draw(ctx, 1290, 438, t, accE);
-      dog.draw(ctx, 150, 447, t, dogE);
+      if (!hdPalms) crowd.draw(ctx, t);
+      if (!sandLayer.hdActive()) {
+        sanfoneiro.draw(ctx, 1290, 438, t, accE);
+        dog.draw(ctx, 150, 447, t, dogE);
+      }
       // bandeirinhas (sempre abaixo da faixa do HUD)
       buntingLayer.draw(ctx, cam);
-      for (const f of FLAG_LIST) {
+      for (const f of buntingLayer.hdActive() ? [] : FLAG_LIST) {
         if (Math.abs(f.x - cam.x) > 720) continue;
         const frame = Math.max(0, Math.min(2, Math.floor((Math.sin(t * 2.4 + f.ph) + 1) * 1.5)));
         drawSpr(ctx, flagSprites[f.c][frame], f.x, f.y);

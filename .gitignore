@@ -5,3 +5,6 @@ dist
 Thumbs.db
 .vite
 .claude/settings.local.json
+
+# saídas intermediárias do pipeline de arte
+tools/art_pipeline/out/

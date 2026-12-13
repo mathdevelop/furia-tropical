@@ -1,12 +1,15 @@
 import type { Camera, Stage } from '../../types/game';
 import { ARENA_W } from '../../engine/constants';
-import { FLOOR_Y, X0, X1 } from '../common/gfx';
+import { bindStageArt, FLOOR_Y, X0, X1 } from '../common/gfx';
 import { Crowd, randomLook, type Person } from '../common/people';
 import { Musician } from '../common/performers';
 import { drawSpr, hash, snap } from '../common/pixel';
 import { cloudSpr } from '../common/props';
 import { drawStrip, makeStrip } from '../common/strips';
 import { farLayer, propsLayer, SAND_TOP, skyLayer, groundLayer } from './paint';
+
+// arte HD opcional: art/stages/rio/{sky,far,props,ground}.png
+bindStageArt('rio', { sky: skyLayer, far: farLayer, props: propsLayer, ground: groundLayer });
 
 /** Calçadão de Copacabana: ondas portuguesas, mar animado, Dois Irmãos, barraca, sambista e orelhão — tudo na grade 16 bits. */
 export function createRio(): Stage {
@@ -43,7 +46,8 @@ export function createRio(): Stage {
       const sm = ctx.imageSmoothingEnabled;
       ctx.imageSmoothingEnabled = false;
       skyLayer.draw(ctx, cam);
-      for (let i = 0; i < 6; i++) {
+      // nuvens em pixel só no céu procedural (o céu HD já traz nuvens ilustradas)
+      for (let i = 0; i < 6 && !skyLayer.hdActive(); i++) {
         const x = ((i * 380 + t * (6 + i * 1.5)) % 2400) - 400 + (cam.x - 800) * 0.2;
         drawSpr(ctx, clouds[i], x, 60 + (i % 3) * 51 + 24);
       }
@@ -64,8 +68,11 @@ export function createRio(): Stage {
       drawStrip(ctx, foam[1], X0, X1, SAND_TOP - 15 + roll, -off * 0.6 - t * 12);
       ctx.globalAlpha = 1;
       propsLayer.draw(ctx, cam);
-      crowd.draw(ctx, t);
-      sambista.draw(ctx, 1290, 436, t, samba);
+      // plateia e sambista em pixel só sem a camada HD de props (que já os traz ilustrados)
+      if (!propsLayer.hdActive()) {
+        crowd.draw(ctx, t);
+        sambista.draw(ctx, 1290, 436, t, samba);
+      }
       ctx.imageSmoothingEnabled = sm;
     },
   };

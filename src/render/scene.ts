@@ -1,5 +1,6 @@
 import type { Game } from '../engine/game';
 import { VIEW_H, VIEW_W } from '../engine/constants';
+import { drawArtProgress } from '../ui/artProgress';
 import { drawHud } from '../ui/hud';
 import { drawKeyGuide } from '../ui/keyGuide';
 import { drawMenu } from '../ui/menu';
@@ -16,6 +17,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, game: Game): void {
 
   if (s.screen === 'MENU') {
     drawMenu(ctx, s.menuIndex, s.frame, game.stage, game.cpuLevel);
+    drawArtProgress(ctx);
     drawKeyGuide(ctx, s.showGuide);
     drawMuteIndicator(ctx, game.muted, game.muteFlash);
     return;

@@ -235,6 +235,30 @@ export function pixGlow(color: string, r: number): Spr {
   return s;
 }
 
+const softGlows = new Map<string, HTMLCanvasElement>();
+/** Brilho suave (degradê radial) para cenários com arte HD: mesmo `r` de drawGlow, sprite cacheado por cor/raio. */
+export function drawSoftGlow(c: CanvasRenderingContext2D, color: string, r: number, x: number, y: number, a: number): void {
+  const key = `${color}|${r}`;
+  let cv = softGlows.get(key);
+  if (!cv) {
+    cv = document.createElement('canvas');
+    cv.width = cv.height = Math.max(8, Math.ceil(r * G * 4));
+    const g = cv.getContext('2d');
+    if (g) {
+      const h = cv.width / 2;
+      const grd = g.createRadialGradient(h, h, 0, h, h, h);
+      grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.25, 'rgba(255,255,255,0.55)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grd; g.fillRect(0, 0, cv.width, cv.height);
+      g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, cv.width, cv.height);
+    }
+    softGlows.set(key, cv);
+  }
+  const prevA = c.globalAlpha, prevS = c.imageSmoothingEnabled;
+  c.globalAlpha = a; c.imageSmoothingEnabled = true;
+  c.drawImage(cv, x - r * G, y - r * G, r * G * 2, r * G * 2);
+  c.globalAlpha = prevA; c.imageSmoothingEnabled = prevS;
+}
+
 export function drawGlow(c: CanvasRenderingContext2D, color: string, r: number, x: number, y: number, a: number): void {
   const prev = c.globalAlpha;
   c.globalAlpha = a;

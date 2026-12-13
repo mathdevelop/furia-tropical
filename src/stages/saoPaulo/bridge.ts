@@ -1,5 +1,5 @@
 import { Layer, PIX, X0, X1 } from '../common/gfx';
-import { drawGlow, G, lineCells, pxRect, INK, snap } from '../common/pixel';
+import { drawGlow, drawSoftGlow, G, lineCells, pxRect, INK, snap } from '../common/pixel';
 
 const LEG = ['#f4f2ff', '#e0def4', '#e0def4', '#cfcde8', '#b8b6d0', '#b8b6d0', '#a09eba', '#8a88aa', '#8a88aa', '#6a688a', '#6a688a', '#4e4c6c'];
 
@@ -56,8 +56,9 @@ export const bridgeLayer = new Layer(X0, 78, W, 306, 0.6, PIX, (c) => {
   pxRect(c, BRIDGE_X + 30, 78, 9, 9, INK);
 });
 
-/** Parte animada da ponte: LED do mastro em arco-íris, brilho e luz de aviso. */
-export function drawBridgeLights(ctx: CanvasRenderingContext2D, t: number, ox: number): void {
+/** Parte animada da ponte: LED do mastro em arco-íris, brilho e luz de aviso (`soft`: brilho suave para a ponte HD). */
+export function drawBridgeLights(ctx: CanvasRenderingContext2D, t: number, ox: number, soft = false): void {
+  const glow = soft ? drawSoftGlow : drawGlow;
   const hue = (t * 14) % 360;
   const seg = 14;
   for (let i = 0; i < LEDS.length; i++) {
@@ -67,6 +68,6 @@ export function drawBridgeLights(ctx: CanvasRenderingContext2D, t: number, ox: n
     ctx.fillRect(snap(x + ox) - G, snap(y), 2 * G, G);
   }
   // matiz quantizado: o brilho é um sprite em cache, não pode ser recriado a cada frame
-  drawGlow(ctx, `hsl(${Math.floor(hue / 15) * 15},85%,60%)`, 28, BRIDGE_X + ox, 210, 0.3);
-  drawGlow(ctx, '#ff3030', 10, BRIDGE_X + 34 + ox, 81, 0.55 + Math.sin(t * 4) * 0.4);
+  glow(ctx, `hsl(${Math.floor(hue / 15) * 15},85%,60%)`, 28, BRIDGE_X + ox, 210, 0.3);
+  glow(ctx, '#ff3030', 10, BRIDGE_X + 34 + ox, 81, 0.55 + Math.sin(t * 4) * 0.4);
 }

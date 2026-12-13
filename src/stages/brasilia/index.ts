@@ -1,10 +1,14 @@
 import type { Camera, Stage } from '../../types/game';
 import { ARENA_W } from '../../engine/constants';
-import { FLOOR_Y } from '../common/gfx';
+import { bindStageArt, FLOOR_Y } from '../common/gfx';
 import { Crowd, randomLook, type Person } from '../common/people';
 import { drawSpr, G, Grid, hash, INK, pxRect, snap, U } from '../common/pixel';
 import { cloudSpr } from '../common/props';
+import { drawBirdHd, drawFlagHd } from './flagHd';
 import { congressLayer, groundLayer, horizonLayer, palaceLayer, PLAZA_TOP, skyLayer } from './paint';
+
+// arte HD opcional: art/stages/brasilia/{sky,horizon,congress,ground,palace}.png
+bindStageArt('brasilia', { sky: skyLayer, horizon: horizonLayer, congress: congressLayer, ground: groundLayer, palace: palaceLayer });
 
 const FW = 30, FH = 21;
 
@@ -53,13 +57,19 @@ export function createBrasilia(): Stage {
       const sm = ctx.imageSmoothingEnabled;
       ctx.imageSmoothingEnabled = false;
       skyLayer.draw(ctx, cam);
-      for (let i = 0; i < 5; i++) {
+      // nuvens em pixel só no céu procedural (o céu HD já traz cúmulos ilustrados)
+      for (let i = 0; i < 5 && !skyLayer.hdActive(); i++) {
         const x = ((i * 520 + t * (4 + i)) % 2600) - 500;
         drawSpr(ctx, clouds[i], x, 30 + (i % 3) * 60);
       }
-      // pássaros em pixel (asas alternam)
+      // pássaros (asas alternam): traço liso com o céu HD, pixel no procedural
+      const hd = skyLayer.hdActive();
       ctx.fillStyle = '#1a2a4a';
       for (let i = 0; i < 3; i++) {
+        if (hd) {
+          drawBirdHd(ctx, ((t * 24 + i * 260) % 1400) - 100 + (cam.x - 800) * 0.2, 120 + i * 24 + Math.sin(t * 0.8 + i) * 8, Math.sin(t * 9 + i) > 0);
+          continue;
+        }
         const bx = snap(((t * 24 + i * 260) % 1400) - 100 + (cam.x - 800) * 0.2);
         const by = snap(120 + i * 24 + Math.sin(t * 0.8 + i) * 8);
         const up = Math.sin(t * 9 + i) > 0 ? -U : 0;
@@ -76,13 +86,15 @@ export function createBrasilia(): Stage {
       pxRect(ctx, mx - 4.5, 189, 9, PLAZA_TOP - 186, INK);
       pxRect(ctx, mx - 3, 190.5, 6, PLAZA_TOP - 189, '#d8d8e4'); pxRect(ctx, mx - 3, 190.5, G, PLAZA_TOP - 189, '#ffffff'); pxRect(ctx, mx + 1.5, 190.5, 1.5, PLAZA_TOP - 189, '#9a9ab0');
       pxRect(ctx, mx - 4.5, 183, 9, 7.5, INK); pxRect(ctx, mx - 3, 184.5, 6, 4.5, '#ffd820'); pxRect(ctx, mx - 3, 184.5, G, G, '#fff6a0');
+      if (hd) drawFlagHd(ctx, mx + 4.5, 198, t);
       flag ??= flagSprite();
-      for (let sx = 0; sx < flag.width; sx++) {
+      for (let sx = 0; sx < (hd ? 0 : flag.width); sx++) {
         const amp = (sx / flag.width) * 3.6;
         const dy = Math.round(Math.sin(t * 4 - sx * 0.18) * amp) * G;
         ctx.drawImage(flag, sx, 0, 1, flag.height, mx + 4.5 + sx * G, 198 + dy, G, flag.height * G);
       }
-      crowd.draw(ctx, t);
+      // servidores em pixel só sem a arte HD (ela os traz no gramado/praça e diante do palácio)
+      if (!(groundLayer.hdActive() && palaceLayer.hdActive())) crowd.draw(ctx, t);
       ctx.imageSmoothingEnabled = sm;
     },
   };
