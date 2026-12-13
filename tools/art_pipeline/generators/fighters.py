@@ -210,7 +210,7 @@ class Frame:
 # ---------------------------------------------------------------- personagem
 BASE = dict(
     hip=(0, -68), sh=(3, -118), head=(5, -139), tilt=0.0, lean=0.0, twist=0.0,
-    hf=(38, -125), ef=1, hr=(20, -128), er=1, rear_over=True, open_f=False, open_r=False,
+    hf=(48, -118), ef=1, hr=(26, -136), er=1, rear_over=True, open_f=False, open_r=False,
     ff=(17, -6), kf=-1, fr=(-19, -6), kr=-1, ffa=0.0, fra=0.0, heel_r=0.0, heel_f=0.0,
     face="normal", tails=0.0, glow=0.0,
 )
@@ -440,15 +440,15 @@ INK_HEX = "#%02x%02x%02x" % INK[:3]
 
 # ---------------------------------------------------------------- poses
 IDLE = P()
-CROUCH = P(hip=(-3, -38), sh=(7, -81), head=(10, -99), hf=(40, -89), hr=(24, -93), ff=(25, -6), kf=-1,
+CROUCH = P(hip=(-3, -38), sh=(7, -81), head=(10, -99), hf=(47, -86), hr=(27, -101), ff=(25, -6), kf=-1,
            fr=(-36, -8), kr=-1, fra=0, heel_r=35)
-GUARD = P(hip=(-3, -68), sh=(-1, -118), head=(3, -139), hf=(24, -134), hr=(14, -126), ef=1, er=1,
+GUARD = P(hip=(-3, -68), sh=(-1, -118), head=(3, -139), hf=(30, -133), hr=(12, -121), ef=1, er=1,
           ff=(15, -6), fr=(-22, -6), face="normal")
 
 
 def idle(i, n=4):
     b = [0, 1.2, 2, 1.2][i]
-    return P(hip=(0, -68 + b * 0.5), sh=(3, -118 + b), head=(5, -139 + b), hf=(38, -125 + b * 1.2), hr=(20, -128 + b), tails=i * 1.6)
+    return P(hip=(0, -68 + b * 0.5), sh=(3, -118 + b), head=(5, -139 + b), hf=(48, -118 + b * 1.2), hr=(26, -136 + b), tails=i * 1.6)
 
 
 def walk(i, back=False, n=6):
@@ -469,9 +469,9 @@ def crouch(i):
     return mix(IDLE, CROUCH, [0.55, 1.0][i])
 
 
-BLOCK = P(hip=(-4, -68), sh=(-3, -117), head=(1, -137), hf=(20, -136), hr=(13, -127), ef=1, er=1,
+BLOCK = P(hip=(-4, -68), sh=(-3, -117), head=(1, -137), hf=(27, -137), hr=(11, -120), ef=1, er=1,
           ff=(15, -6), fr=(-23, -6), tilt=0.06)
-CBLOCK = dict(CROUCH, sh=(4, -80), head=(7, -97), hf=(24, -100), hr=(16, -92), tilt=0.06)
+CBLOCK = dict(CROUCH, sh=(4, -80), head=(7, -97), hf=(30, -101), hr=(15, -86), tilt=0.06)
 
 JUMP0 = P(hip=(0, -70), sh=(3, -121), head=(5, -142), hf=(30, -132), hr=(12, -128), ff=(9, -8), fr=(-9, -7), kf=-1, kr=-1,
           ffa=25, fra=30)
