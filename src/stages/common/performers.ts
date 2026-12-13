@@ -41,7 +41,14 @@ function musicianSpr(kind: 'cavaquinho' | 'sanfona', l: Look, foot: number, arm:
     for (let y = 15; y < 21; y += 2) g.p(X(hw - 1), y, '#f8f8f8');
     g.r(X(-hw - 1), 17, 2, 3, l.skin); g.r(X(hw + 1), 17, 2, 3, l.skin);
   }
-  return g.build();
+  return g.build(true, (f) => {
+    // rosto e detalhes na grade fina
+    f.p(25, 14, '#ffffff'); f.p(26, 14, '#1a1020'); f.p(29, 14, '#ffffff'); f.p(30, 14, '#1a1020');
+    f.r(24, 12, 3, 1, l.hair); f.r(29, 12, 3, 1, l.hair);
+    f.p(28, 16, tone(l.skin, -0.2)); f.r(26, 19, 3, 1, '#7a2a1a'); f.p(25, 18, tone(l.skin, -0.12));
+    if (kind === 'cavaquinho') { f.r(20, 40, 18, 1, tone(l.shirt, -0.2)); f.r(20, 26, 1, 12, tone(l.shirt, 0.3)); }
+    f.r(20, 44, 18, 1, tone(l.pants, 0.2)); // cinto
+  }, true);
 }
 
 /** Músico animado: 'cavaquinho' (sambista, bate o pé e palheta) ou 'sanfona' (fole abre e fecha). */
@@ -90,7 +97,13 @@ function dogSpr(tail: number, bark: number): Spr {
   g.p(18, 6, '#1a1020'); g.p(19, 6, '#1a1020');
   g.r(11, 4, 3, 7, D); g.r(11, 9, 2, 3, tone(D, -0.12));
   if (bark) { g.r(20, 12, 4, 2, '#c02020'); g.r(20, 14, 3, 1, LT); }
-  return g.build();
+  return g.build(true, (f) => {
+    f.p(37, 12, '#ffffff'); f.p(38, 12, '#1a1020'); f.p(37, 13, '#1a1020'); // olho com brilho
+    f.r(47, 16, 3, 3, '#2a1810'); f.p(47, 16, '#7a7a8a'); // focinho
+    f.r(24, 28, 1, 6, tone(C, -0.22)); f.r(28, 30, 1, 5, tone(C, -0.22)); f.r(20, 26, 1, 4, tone(C, 0.2)); // pelagem
+    f.r(24, 38, 1, 4, tone(C, -0.22)); f.r(30, 36, 1, 4, tone(C, 0.2));
+    f.r(26, 42, 8, 1, LT); f.r(22, 44, 3, 2, LT); // patas claras
+  }, true);
 }
 
 /** Cachorro caramelo sentado: rabo abana, pula e late (boca aberta) quando empolgado. */

@@ -2,7 +2,7 @@ import type { Camera, Stage } from '../../types/game';
 import { ARENA_W } from '../../engine/constants';
 import { FLOOR_Y } from '../common/gfx';
 import { Crowd, randomLook, type Person } from '../common/people';
-import { drawSpr, G, Grid, hash, INK, pxRect, snap } from '../common/pixel';
+import { drawSpr, G, Grid, hash, INK, pxRect, snap, U } from '../common/pixel';
 import { cloudSpr } from '../common/props';
 import { congressLayer, groundLayer, horizonLayer, palaceLayer, PLAZA_TOP, skyLayer } from './paint';
 
@@ -16,7 +16,12 @@ function flagSprite(): HTMLCanvasElement {
   }
   g.e(15, 10.5, 5.2, 5.2, '#1a3a9a');
   g.r(10, 10, 11, 1, '#ffffff');
-  return g.build().cv;
+  return g.build(true, (f) => {
+    // lema da faixa e estrelas na grade fina
+    for (let k = 0; k < 8; k++) f.r(21 + k * 3, 19, 2, 3, '#ffffff');
+    for (let k = 0; k < 8; k++) f.r(22 + k * 3, 20, 1, 1, '#1a3a9a');
+    for (const [sx, sy] of [[24, 26], [30, 23], [36, 27], [28, 30], [33, 31], [39, 24]] as const) f.p(sx, sy, '#ffffff');
+  }).cv;
 }
 
 export function createBrasilia(): Stage {
@@ -57,10 +62,10 @@ export function createBrasilia(): Stage {
       for (let i = 0; i < 3; i++) {
         const bx = snap(((t * 24 + i * 260) % 1400) - 100 + (cam.x - 800) * 0.2);
         const by = snap(120 + i * 24 + Math.sin(t * 0.8 + i) * 8);
-        const up = Math.sin(t * 9 + i) > 0 ? -G : 0;
-        ctx.fillRect(bx, by, G, G);
-        ctx.fillRect(bx - G, by + up, G, G); ctx.fillRect(bx + G, by + up, G, G);
-        ctx.fillRect(bx - 2 * G, by + up * 2 + G * 0, G, G); ctx.fillRect(bx + 2 * G, by + up * 2, G, G);
+        const up = Math.sin(t * 9 + i) > 0 ? -U : 0;
+        ctx.fillRect(bx, by, U, U);
+        ctx.fillRect(bx - U, by + up, U, U); ctx.fillRect(bx + U, by + up, U, U);
+        ctx.fillRect(bx - 2 * U, by + up * 2 + U * 0, U, U); ctx.fillRect(bx + 2 * U, by + up * 2, U, U);
       }
       horizonLayer.draw(ctx, cam);
       congressLayer.draw(ctx, cam);
@@ -68,14 +73,14 @@ export function createBrasilia(): Stage {
       palaceLayer.draw(ctx, cam);
       // mastro e bandeira do Brasil ondulando (colunas de 1 pixel)
       const mx = 1470;
-      pxRect(ctx, mx - 6, 189, 12, PLAZA_TOP - 186, INK);
-      pxRect(ctx, mx - 3, 192, 6, PLAZA_TOP - 189, '#d8d8e4'); pxRect(ctx, mx - 3, 192, G, PLAZA_TOP - 189, '#ffffff');
-      pxRect(ctx, mx - 3, 186, 6, 6, '#ffd820');
+      pxRect(ctx, mx - 4.5, 189, 9, PLAZA_TOP - 186, INK);
+      pxRect(ctx, mx - 3, 190.5, 6, PLAZA_TOP - 189, '#d8d8e4'); pxRect(ctx, mx - 3, 190.5, G, PLAZA_TOP - 189, '#ffffff'); pxRect(ctx, mx + 1.5, 190.5, 1.5, PLAZA_TOP - 189, '#9a9ab0');
+      pxRect(ctx, mx - 4.5, 183, 9, 7.5, INK); pxRect(ctx, mx - 3, 184.5, 6, 4.5, '#ffd820'); pxRect(ctx, mx - 3, 184.5, G, G, '#fff6a0');
       flag ??= flagSprite();
       for (let sx = 0; sx < flag.width; sx++) {
-        const amp = (sx / flag.width) * 1.8;
-        const dy = Math.round(Math.sin(t * 4 - sx * 0.35) * amp) * G;
-        ctx.drawImage(flag, sx, 0, 1, flag.height, mx + 6 + sx * G, 198 + dy, G, flag.height * G);
+        const amp = (sx / flag.width) * 3.6;
+        const dy = Math.round(Math.sin(t * 4 - sx * 0.18) * amp) * G;
+        ctx.drawImage(flag, sx, 0, 1, flag.height, mx + 4.5 + sx * G, 198 + dy, G, flag.height * G);
       }
       crowd.draw(ctx, t);
       ctx.imageSmoothingEnabled = sm;

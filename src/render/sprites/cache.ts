@@ -1,6 +1,7 @@
 import type { PlayerId } from '../../types/game';
 import { paletteFor } from '../palette';
 import { paint, type Cells } from './compose';
+import { refine, RH, RW } from './refine';
 import { buildPose, type PoseId } from './poses';
 
 const cells = new Map<PoseId, Cells>();
@@ -12,8 +13,8 @@ export function spriteFrame(player: PlayerId, pose: PoseId, flash: boolean): HTM
   let c = canvases.get(key);
   if (!c) {
     let grid = cells.get(pose);
-    if (!grid) { grid = buildPose(pose); cells.set(pose, grid); }
-    c = paint(grid, paletteFor(player), flash);
+    if (!grid) { grid = refine(buildPose(pose)); cells.set(pose, grid); }
+    c = paint(grid, RW, RH, paletteFor(player), flash);
     canvases.set(key, c);
   }
   return c;

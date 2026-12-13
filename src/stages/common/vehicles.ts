@@ -23,7 +23,17 @@ export function fuscaSpr(color: string): Spr {
   g.r(43, 11, 2, 2, '#ffe680'); g.r(1, 11, 2, 2, '#d02020');
   g.e(10, 15, 5.5, 4.5, color); g.e(36, 15, 5.5, 4.5, color);
   wheel(g, 10, 16, 3.4); wheel(g, 36, 16, 3.4);
-  return g.build();
+  return g.build(true, (f) => {
+    const seam = tone(color, -0.35);
+    f.r(60, 22, 1, 10, seam); f.r(30, 22, 1, 10, seam); f.r(60, 22, 1, 1, hi);
+    f.r(54, 25, 3, 1, '#d8d8e0'); f.r(35, 25, 3, 1, '#d8d8e0');   // maçanetas
+    f.r(40, 8, 1, 14, tone(color, -0.2));                         // coluna central do vidro
+    f.r(28, 10, 8, 1, '#e8f8ff'); f.r(46, 10, 6, 1, '#e8f8ff');   // reflexos no vidro
+    f.r(86, 22, 3, 3, '#ffe680'); f.p(87, 23, '#ffffff');         // farol
+    f.r(2, 22, 3, 3, '#d02020'); f.p(2, 22, '#ff6a5a');           // lanterna
+    for (const wx of [20, 72]) { f.r(wx - 1, 31, 3, 3, '#e8e8f0'); f.p(wx, 32, '#6a6a78'); f.r(wx - 4, 32, 1, 1, '#6a6a78'); f.r(wx + 4, 32, 1, 1, '#6a6a78'); }
+    f.r(6, 30, 80, 1, tone(color, -0.35));                        // friso da saia
+  }, true);
 }
 
 interface CarSet { r: Spr; l: Spr }
@@ -57,7 +67,13 @@ export function carSet(color: string, truck: boolean, big: boolean): CarSet {
   g.r(0, Hh - 7 + (truck ? 0 : 1), 1, 2, '#d02020'); g.r(W - 1, Hh - 7 + (truck ? 0 : 1), 1, 2, '#fff0b0');
   wheel(g, truck ? 6 : W * 0.24, Hh - 3, wr); wheel(g, W * 0.76, Hh - 3, wr);
   if (truck) wheel(g, W * 0.52, Hh - 3, wr);
-  const r = g.build();
+  const r = g.build(true, (f) => {
+    const wy = (Hh - 3) * 2;
+    for (const wx of truck ? [6, W * 0.52, W * 0.76] : [W * 0.24, W * 0.76]) { f.r(Math.round(wx * 2) - 1, wy - 1, 2, 2, HUB); f.p(Math.round(wx * 2), wy, '#6a6a78'); }
+    f.r(W * 2 - 3, (Hh - 7 + (truck ? 0 : 1)) * 2, 2, 2, '#ffffff'); f.p(1, (Hh - 7 + (truck ? 0 : 1)) * 2, '#ff7a6a');
+    if (!truck) { const t0 = Math.round(Hh * 0.18) * 2; f.r(Math.round(W * 0.2) * 2 + 4, t0 + 3, 4, 1, '#7aa0c8'); f.r(Math.round(W * 0.74) * 2 - 6, t0 + 3, 3, 1, '#7aa0c8'); }
+    else f.r(2, 4, W * 2 - 4, 1, '#ffffff');
+  }, true);
   set = { r, l: mirror(r) };
   cache.set(key, set);
   return set;

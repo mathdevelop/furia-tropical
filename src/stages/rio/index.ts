@@ -17,8 +17,10 @@ export function createRio(): Stage {
   const foam = [makeStrip(91, 30, 3, ['#ffffff'], 0.85), makeStrip(133, 30, 2, ['#d8f0f8', '#ffffff'], 0.8)];
   const palette = ['#e03a3a', '#f0c020', '#2a9ad8', '#f8f8f8', '#3ac060'];
   const people: Person[] = [];
-  for (let i = 0; i < 12; i++) {
-    people.push({ x: 330 + hash(i * 4.3) * 880, y: 417 + hash(i) * 6, s: 0.62, look: randomLook(i + 3, palette, 'urban'), phase: hash(i * 9) * 6, e: 0 });
+  // plateia na areia, só nas laterais (fora da faixa central onde pisam os lutadores)
+  for (let i = 0; i < 10; i++) {
+    const left = i % 2 === 0;
+    people.push({ x: left ? 320 + hash(i * 4.3) * 240 : 1210 + hash(i * 4.3) * 210, y: 408 + hash(i) * 4, s: 0.62, look: randomLook(i + 3, palette, 'urban'), phase: hash(i * 9) * 6, e: 0 });
   }
   const crowd = new Crowd(people);
   const sambista = new Musician('cavaquinho', { skin: '#a8683c', hair: '#101010', shirt: '#f4f4f0', pants: '#2a6aa8' }, -1);

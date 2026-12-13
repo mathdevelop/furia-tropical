@@ -1,5 +1,5 @@
 import { Layer, PIX, X0, X1 } from '../common/gfx';
-import { G, Grid, INK, pxBox, pxRect, snap, type Spr } from '../common/pixel';
+import { G, Grid, INK, pxRect, snap, tone, type Spr } from '../common/pixel';
 import { FLAGS } from './paint';
 
 const POLES = [40, 460, 1140, 1560];
@@ -35,22 +35,27 @@ export const buntingLayer = new Layer(X0, 135, X1 - X0, 297, 1, PIX, (c) => {
     }
   }
   for (const px of POLES) {
-    pxBox(c, px - 3, 138, 6, 288, '#8a5a2a', INK);
-    pxRect(c, px - 3, 138, G, 288, '#b88848');
-    for (let y = 150; y < 420; y += 18) pxRect(c, px, y, G, G, '#6a4018');
+    pxRect(c, px - 4.5, 138, 9, 288, INK);
+    pxRect(c, px - 3, 139.5, 6, 285, '#8a5a2a');
+    pxRect(c, px - 3, 139.5, G, 285, '#b88848'); pxRect(c, px - 1.5, 139.5, G, 285, '#a07038'); pxRect(c, px + 1.5, 139.5, 1.5, 285, '#5a3a18');
+    for (let y = 150; y < 420; y += 18) { pxRect(c, px - G, y, 3, G, '#6a4018'); pxRect(c, px, y + 6, G, G, '#6a4018'); }
   }
 });
 
-/** Bandeirinhas triangulares: 6 cores x 3 quadros de balanço. */
+/** Bandeirinhas triangulares na grade fina: 6 cores x 3 quadros de balanço, com dobra, costura e sombra. */
 export function makeFlagSprites(): Spr[][] {
-  const widths = [6, 6, 4, 4, 2, 2];
   return FLAGS.map((col) => [0, 1, 2].map((f) => {
-    const g = new Grid(9, 6, 4, 0);
-    widths.forEach((w, row) => {
-      const off = Math.round(((f - 1) * row) / 3);
-      g.r(4 - (w >> 1) + off, row, w, 1, col);
-    });
-    g.r(1, 0, 7, 1, col);
-    return g.build(false);
+    const g = new Grid(19, 13, 9, 0, true);
+    for (let row = 0; row < 12; row++) {
+      const w = Math.max(2, Math.round(14 - row * 1.15));
+      const off = Math.round(((f - 1) * row) / 5);
+      const x0 = 9 - (w >> 1) + off;
+      g.r(x0, row, w, 1, col);
+      g.p(x0, row, tone(col, 0.25)); g.p(x0 + 1, row, tone(col, 0.12));
+      g.p(x0 + w - 1, row, tone(col, -0.28)); if (w > 6) g.p(x0 + w - 2, row, tone(col, -0.14));
+      if (row > 2 && row % 4 === 0 && w > 5) g.p(x0 + (w >> 1), row, tone(col, 0.3));
+    }
+    g.r(2, 0, 15, 1, tone(col, -0.2)); g.r(2, 1, 15, 1, tone(col, 0.1)); // bainha de costura
+    return g.build(true);
   }));
 }

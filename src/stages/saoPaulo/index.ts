@@ -59,7 +59,7 @@ export function createSaoPaulo(): Stage {
       ctx.imageSmoothingEnabled = false;
       skyLayer.draw(ctx, cam);
       for (let i = 0; i < 18; i++) {
-        if (Math.sin(t * 2 + i * 1.9) > -0.2) pxRect(ctx, X0 + hash(i * 3.7) * (X1 - X0), -90 + hash(i * 9.1) * 190, 3, 3, '#ffffff');
+        if (Math.sin(t * 2 + i * 1.9) > -0.2) pxRect(ctx, X0 + hash(i * 3.7) * (X1 - X0), -90 + hash(i * 9.1) * 190, i % 4 ? 1.5 : 3, i % 4 ? 1.5 : 3, '#ffffff');
       }
       farSky.draw(ctx, cam);
       nearSky.draw(ctx, cam);
@@ -83,13 +83,13 @@ export function createSaoPaulo(): Stage {
         const half = car.w / 2;
         const ly = y - (car.truck ? 9 : 6) * (big ? 3 : 2.4);
         const brake = 0.6 + 0.4 * Math.sin(t * 2.2 + car.i * 2.1);
-        const gr = big ? 4 : 3;
+        const gr = big ? 8 : 6;
         drawGlow(ctx, '#ff2a20', gr, x - face * half, ly, brake);
-        drawGlow(ctx, '#fff0b0', gr + 1, x + face * half, ly, 0.7 + 0.2 * Math.sin(t * 5 + car.i));
+        drawGlow(ctx, '#fff0b0', gr + 2, x + face * half, ly, 0.7 + 0.2 * Math.sin(t * 5 + car.i));
         ctx.globalAlpha = 0.22 * brake;
-        pxRect(ctx, x - face * half - 3, y + 3, 9, 3, '#ff3a30');
+        pxRect(ctx, x - face * half - 3, y + 3, 9, 1.5, '#ff3a30');
         ctx.globalAlpha = 0.18;
-        pxRect(ctx, x + face * half - 3, y + 3, 12, 3, '#fff0b0');
+        pxRect(ctx, x + face * half - 3, y + 3, 12, 1.5, '#fff0b0');
         ctx.globalAlpha = 1;
       }
       propsLayer.draw(ctx, cam);

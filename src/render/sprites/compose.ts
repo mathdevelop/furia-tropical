@@ -7,10 +7,15 @@ export const PX = 3;
 export const FX0 = -34, FY0 = -58, FW = 75, FH = 60;
 
 const EMPTY = 0;
-const OUT = 254;
-const WHITE = 255;
+export const OUT = 254;
+export const WHITE = 255;
 /** Código de célula: 1 + material*3 + tom (0 luz, 1 base, 2 sombra). */
 const code = (m: number, tone: number): number => 1 + m * 3 + tone;
+/** Decodifica material/tom de uma célula de 3 tons (usado pelo refinamento 2x). */
+export const MAT_CODES = {
+  material: (c: number): number => Math.floor((c - 1) / 3),
+  tone: (c: number): number => (c - 1) % 3,
+};
 
 const CHARS: Readonly<Record<string, number>> = {
   S: code(0, 0), s: code(0, 1), '1': code(0, 2),
@@ -116,18 +121,25 @@ const hex = (h: string): [number, number, number] => {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
 
-/** Pinta as células com a paleta (ou tudo branco, para o flash de impacto). */
-export function paint(cells: Cells, pal: FighterPalette, flash: boolean): HTMLCanvasElement {
+const mix = (a: [number, number, number], b: [number, number, number], t: number): [number, number, number] =>
+  [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as [number, number, number];
+
+/** Pinta a grade refinada 2x (5 tons por material) com a paleta, ou tudo branco no flash de impacto. */
+export function paint(cells: Cells, w: number, h: number, pal: FighterPalette, flash: boolean): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
-  canvas.width = FW;
-  canvas.height = FH;
+  canvas.width = w;
+  canvas.height = h;
   const g = canvas.getContext('2d');
   if (!g) return canvas;
   const lut: Array<[number, number, number]> = [];
-  MATERIALS.forEach((m, mi) => pal[m].forEach((c, tone) => { lut[code(mi, tone)] = hex(c); }));
-  lut[OUT] = hex(OUTLINE);
+  const ink = hex(OUTLINE);
+  MATERIALS.forEach((m, mi) => {
+    const [l, b, s] = pal[m].map(hex);
+    [mix(l, [255, 255, 255], 0.35), l, b, s, mix(s, ink, 0.4)].forEach((rgb, t) => { lut[1 + mi * 5 + t] = rgb; });
+  });
+  lut[OUT] = ink;
   lut[WHITE] = [255, 255, 255];
-  const img = g.createImageData(FW, FH);
+  const img = g.createImageData(w, h);
   for (let i = 0; i < cells.length; i++) {
     const v = cells[i];
     if (v === EMPTY) continue;

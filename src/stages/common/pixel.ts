@@ -1,6 +1,8 @@
-/** Helpers de pixel art do cenário: 1 pixel = G unidades de mundo (mesma grade dos lutadores). */
+/** Helpers de pixel art do cenário: 1 pixel = G unidades de mundo (grade fina de 1,5). */
 
-export const G = 3;
+export const G = 1.5;
+/** Célula grossa antiga (2G): use para dimensionar estruturas que não devem encolher. */
+export const U = 3;
 export const INK = '#140a18';
 
 /** Hash determinístico 0..1 (sem Math.random). */
@@ -58,6 +60,7 @@ export function ditherBands(
   c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number,
   cols: readonly string[], blend = 3, bounds?: readonly number[],
 ): void {
+  blend *= 2; // blend em células antigas (U); a grade agora é 2x mais fina
   const n = cols.length;
   const bd = bounds ?? cols.slice(0, -1).map((_, i) => (i + 1) / n);
   const cx0 = Math.round(x / G), cy0 = Math.round(y / G), nx = Math.round(w / G), rows = Math.round(h / G);
@@ -83,15 +86,15 @@ export function ditherBands(
   }
 }
 
-/** Granulação: `n` pontos (1..maxW células de largura) espalhados deterministicamente. */
+/** Granulação fina: ~2n pontos de 1..2*maxW pixels de largura, espalhados deterministicamente. */
 export function speckle(
   c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number,
   cols: readonly string[], n: number, seed: number, maxW = 1,
 ): void {
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < n * 2; i++) {
     const px = x + hash(seed + i * 1.37) * w;
     const py = y + hash(seed + i * 2.71 + 9) * h;
-    pxRect(c, px, py, G * (1 + Math.floor(hash(seed + i * 5.3) * maxW)), G, cols[Math.floor(hash(seed + i * 7.1) * cols.length)]);
+    pxRect(c, px, py, G * (1 + Math.floor(hash(seed + i * 5.3) * maxW * 2)), G, cols[Math.floor(hash(seed + i * 7.1) * cols.length)]);
   }
 }
 
@@ -122,13 +125,17 @@ export function tone(hex: string, k: number): string {
   return `rgb(${m((n >> 16) & 255)},${m((n >> 8) & 255)},${m(n & 255)})`;
 }
 
-/** Mini-sprite pronto: canvas 1px/célula + âncora (em pixels). */
+/** Mini-sprite pronto: canvas 1px/célula fina (G unidades) + âncora (em pixels finos). */
 export interface Spr { cv: HTMLCanvasElement; ax: number; ay: number }
 
-/** Grade de pixels para montar mini-sprites com contorno #140a18. */
+/**
+ * Grade para montar mini-sprites. Por padrão a arte é feita na grade grossa (como antes) e `build` dobra a resolução
+ * com Scale2x (curvas e diagonais suaves sem borrar) + contorno de 1px fino + luz de borda opcional;
+ * `detail` recebe a grade fina para desenhar rostos, frestas e brilhos. Com `fine = true` a arte já é na grade fina.
+ */
 export class Grid {
   private readonly cells: (string | null)[];
-  constructor(readonly w: number, readonly h: number, private readonly ax = 0, private readonly ay = 0) {
+  constructor(readonly w: number, readonly h: number, private readonly ax = 0, private readonly ay = 0, private readonly fine = false) {
     this.cells = new Array<string | null>(w * h).fill(null);
   }
 
@@ -155,21 +162,43 @@ export class Grid {
     }
   }
 
-  build(outline = true): Spr {
+  /** Scale2x/EPX: dobra a resolução arredondando cantos sem misturar cores. */
+  private doubled(): Grid {
+    const o = new Grid(this.w * 2, this.h * 2, this.ax * 2, this.ay * 2, true);
+    for (let y = 0; y < this.h; y++) {
+      for (let x = 0; x < this.w; x++) {
+        const P = this.get(x, y), A = this.get(x, y - 1), B = this.get(x + 1, y), C = this.get(x - 1, y), D = this.get(x, y + 1);
+        const X = x * 2, Y = y * 2;
+        o.p(X, Y, C === A && C !== D && A !== B ? A : P);
+        o.p(X + 1, Y, A === B && A !== C && B !== D ? B : P);
+        o.p(X, Y + 1, D === C && D !== B && C !== A ? C : P);
+        o.p(X + 1, Y + 1, B === D && B !== A && D !== C ? D : P);
+      }
+    }
+    return o;
+  }
+
+  build(outline = true, detail?: (f: Grid) => void, rim = false): Spr {
+    const src = this.fine ? this : this.doubled();
+    if (detail) detail(src);
     const pad = outline ? 1 : 0;
     const cv = document.createElement('canvas');
-    cv.width = this.w + pad * 2; cv.height = this.h + pad * 2;
+    cv.width = src.w + pad * 2; cv.height = src.h + pad * 2;
     const c = cv.getContext('2d');
     if (c) {
-      for (let y = -pad; y < this.h + pad; y++) {
-        for (let x = -pad; x < this.w + pad; x++) {
-          let col = this.get(x, y);
-          if (!col && outline && (this.get(x - 1, y) || this.get(x + 1, y) || this.get(x, y - 1) || this.get(x, y + 1))) col = INK;
+      for (let y = -pad; y < src.h + pad; y++) {
+        for (let x = -pad; x < src.w + pad; x++) {
+          let col = src.get(x, y);
+          if (!col && outline && (src.get(x - 1, y) || src.get(x + 1, y) || src.get(x, y - 1) || src.get(x, y + 1))) col = INK;
+          else if (col && rim) {
+            if (!src.get(x, y - 1) || !src.get(x - 1, y)) col = tone(col, 0.16);
+            else if (!src.get(x + 1, y) || !src.get(x, y + 1)) col = tone(col, -0.18);
+          }
           if (col) { c.fillStyle = col; c.fillRect(x + pad, y + pad, 1, 1); }
         }
       }
     }
-    return { cv, ax: this.ax + pad, ay: this.ay + pad };
+    return { cv, ax: src.ax + pad, ay: src.ay + pad };
   }
 }
 
@@ -188,12 +217,12 @@ export function drawSpr(c: CanvasRenderingContext2D, s: Spr, x: number, y: numbe
 }
 
 const glows = new Map<string, Spr>();
-/** Brilho em pixels (anéis com dithering). Desenhe com globalAlpha. */
+/** Brilho em pixels finos (anéis com dithering); `r` em pixels finos. Desenhe com globalAlpha. */
 export function pixGlow(color: string, r: number): Spr {
   const key = `${color}|${r}`;
   let s = glows.get(key);
   if (!s) {
-    const g = new Grid(2 * r + 1, 2 * r + 1, r, r);
+    const g = new Grid(2 * r + 1, 2 * r + 1, r, r, true);
     for (let y = 0; y <= 2 * r; y++) {
       for (let x = 0; x <= 2 * r; x++) {
         const d = Math.hypot(x - r, y - r) / (r + 0.5);
@@ -213,11 +242,13 @@ export function drawGlow(c: CanvasRenderingContext2D, color: string, r: number, 
   c.globalAlpha = prev;
 }
 
-/** Sombra projetada achatada (retângulo na grade, translúcido). */
+/** Sombra projetada achatada (3 linhas finas, translúcida). */
 export function shadow(c: CanvasRenderingContext2D, x: number, y: number, w: number, a = 0.28): void {
   const prev = c.globalAlpha;
   c.globalAlpha = a;
-  pxRect(c, x - w / 2, y - G, w, G * 2, INK);
+  pxRect(c, x - w * 0.35, y - G, w * 0.7, G, INK);
+  pxRect(c, x - w / 2, y, w, G, INK);
+  pxRect(c, x - w * 0.35, y + G, w * 0.7, G, INK);
   c.globalAlpha = prev;
 }
 

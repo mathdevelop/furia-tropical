@@ -5,15 +5,15 @@ export { hash } from './pixel';
 
 /** Cobertura horizontal do mundo desenhado (a arena vai de 0 a 1600; sobra para zoom 0,8 e shake). */
 export const X0 = -300;
-export const X1 = 1900;
+export const X1 = 1902;
 export const FLOOR_Y = 460;
-/** Resolução das camadas: 1 pixel do offscreen = 3 unidades de mundo (mesma grade dos lutadores). */
-export const PIX = 1 / 3;
+/** Resolução das camadas: 1 pixel do offscreen = 1,5 unidade de mundo (grade fina). */
+export const PIX = 2 / 3;
 
 /**
  * Camada estática pré-renderizada (lazy) em canvas offscreen de baixa resolução, desenhada sem suavização.
  * `paint` desenha em coordenadas de mundo. `f` = fator de parallax (1 = fixa no mundo, 0 = fixa na tela).
- * Use x e y múltiplos de 3 e res = PIX para alinhar à grade de pixel art.
+ * Use x, y, w, h múltiplos de 3 e res = PIX para alinhar à grade de pixel art.
  */
 export class Layer {
   private img: HTMLCanvasElement | null = null;
@@ -25,7 +25,7 @@ export class Layer {
     private readonly paint: (c: CanvasRenderingContext2D) => void,
   ) {}
 
-  /** Deslocamento horizontal de parallax, travado na grade de 3 unidades. */
+  /** Deslocamento horizontal de parallax, travado na grade de 1,5 unidade. */
   offset(cam: Camera): number {
     return snap((cam.x - 800) * (1 - this.f));
   }
@@ -44,6 +44,6 @@ export class Layer {
       }
       this.img = c;
     }
-    ctx.drawImage(this.img, this.x + this.offset(cam), this.y, this.img.width / this.res, this.img.height / this.res);
+    ctx.drawImage(this.img, this.x + this.offset(cam), this.y, this.w, this.h);
   }
 }

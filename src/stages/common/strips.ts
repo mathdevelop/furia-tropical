@@ -1,22 +1,25 @@
 import { G, hash, snap } from './pixel';
 
-/** Faixa de ondas/brilhos tileável: traços (dashes) em slots fixos, para rolar na horizontal sem emenda. */
+/** Faixa de ondas/brilhos tileável (grade fina): traços finos em slots fixos, para rolar na horizontal sem emenda. */
 export function makeStrip(
   seed: number, slots: number, rows: number, cols: readonly string[], density: number,
 ): HTMLCanvasElement {
-  const slotW = 14;
+  const slotW = 28;
+  const h = rows * 2;
   const cv = document.createElement('canvas');
-  cv.width = slots * slotW; cv.height = rows;
+  cv.width = slots * slotW; cv.height = h;
   const c = cv.getContext('2d');
   if (c) {
     for (let s = 0; s < slots; s++) {
       if (hash(seed + s * 3.7) > density) continue;
-      const len = 4 + Math.floor(hash(seed + s * 1.9) * 7);
+      const len = 8 + Math.floor(hash(seed + s * 1.9) * 14);
       const off = Math.floor(hash(seed + s * 5.1) * (slotW - len));
-      const row = Math.floor(hash(seed + s * 8.3) * rows);
+      const row = Math.floor(hash(seed + s * 8.3) * h);
       c.fillStyle = cols[Math.floor(hash(seed + s * 2.3) * cols.length)];
+      // crista com pontas afinadas: miolo cheio, bordas um pixel mais curtas na linha de baixo
       c.fillRect(s * slotW + off, row, len, 1);
-      if (len > 7 && rows > 1) c.fillRect(s * slotW + off + 2, Math.min(rows - 1, row + 1), len - 4, 1);
+      if (len > 14 && h > 1) c.fillRect(s * slotW + off + 3, Math.min(h - 1, row + 1), len - 6, 1);
+      if (len > 18 && h > 2) c.fillRect(s * slotW + off + 7, Math.min(h - 1, row + 2), len - 14, 1);
     }
   }
   return cv;
