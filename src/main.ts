@@ -5,6 +5,7 @@ import { Input } from './engine/input';
 import { startLoop } from './engine/loop';
 import { renderScene } from './render/scene';
 import { STAGES } from './stages';
+import { showMobileNotice } from './ui/mobileNotice';
 
 const el = document.getElementById('game');
 if (!(el instanceof HTMLCanvasElement)) throw new Error('canvas #game não encontrado');
@@ -34,3 +35,5 @@ startLoop(
     renderScene(ctx, game);
   },
 );
+
+showMobileNotice();
