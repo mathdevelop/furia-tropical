@@ -5,7 +5,8 @@
  * prefixo `base` (/furia-tropical/) e hash no nome. Por isso nunca há requisição para arquivo
  * ausente (sem 404), e sem nenhum arquivo o jogo usa 100% o desenho procedural.
  */
-const URLS = import.meta.glob<string>('/art/**/*.{png,webp,jpg,jpeg}', { eager: true, query: '?url', import: 'default' });
+// art/v2_refs/ guarda referências de geração (IP-Adapter) e não entra no jogo
+const URLS = import.meta.glob<string>(['/art/**/*.{png,webp,jpg,jpeg}', '!/art/v2_refs/**'], { eager: true, query: '?url', import: 'default' });
 const JSONS = import.meta.glob<unknown>('/art/**/*.json', { eager: true, import: 'default' });
 
 const keyOf = (path: string): string => path.replace(/^\/art\//, '');

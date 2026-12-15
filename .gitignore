@@ -8,3 +8,10 @@ Thumbs.db
 
 # saídas intermediárias do pipeline de arte
 tools/art_pipeline/out/
+
+# ComfyUI (v2): renders brutos, guias exportados e modelos ficam só na máquina; a estrutura de pastas é versionada
+tools/art_pipeline/comfy_raw/**
+!tools/art_pipeline/comfy_raw/**/
+!tools/art_pipeline/comfy_raw/**/.gitkeep
+*.safetensors
+*.ckpt

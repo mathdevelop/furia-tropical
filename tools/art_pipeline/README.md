@@ -86,6 +86,55 @@ uv run tools/art_pipeline/art_pipeline.py fighter shared C:\arte\pixel --pixel-a
 - `--facing left` se o desenho olha para a esquerda. `--pixel-art` usa redimensionamento sem suavização e `"smoothing": false`.
 - Golpes sem `--fps` acompanham o frame data do motor (veja a tabela em `art/README.md`).
 
+## Guias para o ComfyUI (v2)
+
+```powershell
+uv run tools/art_pipeline/art_pipeline.py export-guides
+```
+
+- Recorta cada quadro de `art/fighters/<slot>/sheet.*` e grava em `tools/art_pipeline/comfy_raw/guides/<slot>/`:
+  - `color/` é o lutador sobre fundo liso, para os pré-processadores do ControlNet (lineart, depth, openpose);
+  - `mask/` é a silhueta branca sobre preto.
+- Todos os quadros ficam numa tela de 1024x1024, ampliados 2x, com a âncora dos pés no mesmo ponto (512, 960).
+  O `guides.json` registra a tela e a âncora.
+- Os nomes (`idle_01.png`, `lp_02.png`...) são os que o comando `fighter` reconhece. Salve os renders do ComfyUI
+  com o mesmo nome em `comfy_raw/fighters/<slot>/` e monte o sheet com
+  `fighter <slot> tools/art_pipeline/comfy_raw/fighters/<slot> --align canvas --anchor-x 512 --lock-feet --remove-bg --format webp`.
+  O `--anchor-x 512` põe a âncora no mesmo x dos guias. Sem ele, a âncora vai para o centro entre os pés, que
+  na arte nova ficam à frente do tronco e deslocam o corpo para fora das hurtboxes.
+- Opções: `--modes color,mask,rgba`, `--size 768x768`, `--scale`, `--floor-margin`, `--bg`, `--anims idle,walk`.
+- Tudo dentro de `comfy_raw/` fica fora do git, menos a estrutura de pastas.
+
+Para gerar um quadro sem abrir a interface, com o ComfyUI rodando em `http://127.0.0.1:8188`:
+
+```powershell
+uv run python tools/art_pipeline/comfy_client.py --guide tools/art_pipeline/comfy_raw/guides/p1/color/idle_01.png --seed 1234
+```
+
+- Envia o guia, monta o grafo, espera a geração e baixa o PNG em `comfy_raw/fighters/<slot>/<nome>`.
+- Grafo: geração limpa (latente vazio, `--denoise 1`) guiada pela pose do `DWPreprocessor` no ControlNet
+  `OpenPoseXL2`, IP-Adapter Plus com `--ref` como referência (padrão: o próprio guia; só se os modelos existirem)
+  e o checkpoint `Illustrious-XL-v2.0`.
+- O DWPreprocessor roda sem detector de pessoa (`--bbox-detector None`), porque o yolox não acha personagens
+  desenhados e devolve uma pose vazia. `--preprocessor openpose` usa o OpenPose básico.
+- `--denoise` abaixo de 1 (ex.: 0.92) parte do guia para prender a escala e a posição, mas herda as proporções dele.
+- O prompt padrão descreve a roupa do slot (p1/p2) pelo caminho do guia. Troque com `--prompt` e `--negative`.
+- Ajustes: `--cfg`, `--steps`, `--cn-strength`, `--cn-end`, `--ipa-weight` (0 desliga), `--ipa-end`, `--ref` e `--url`.
+- `--extra` e `--extra-negative` somam termos ao prompt de um quadro (ex.: `--extra "yellow bandana covering top of head"`).
+- Cada animação tem termos de pose próprios (`ANIM_HINTS`); o slot é lido pelo caminho do guia.
+- `--lock-feet` no `fighter` desloca cada render na vertical até a base do desenho coincidir com a base do guia
+  de mesmo nome (máscaras do `export-guides`). Em pé, os pés ficam na âncora (y 960); pulos e quedas mantêm
+  a altura do guia. Corrige variações de alguns pixels entre os renders.
+- Os renders já saem com fundo transparente: o grafo termina no nó `RMBG` do ComfyUI-RMBG (`--rmbg BEN3`).
+  O BEN3 abre vãos fechados, como entre as pernas, sem furar olhos, luvas nem tênis. O RMBG-2.0 e o INSPYRENET
+  deixaram o vão branco, e o BEN2 furou o olho. `--rmbg none` volta ao fundo branco.
+- `--cutout <imagem> --out <png>` só recorta uma imagem que já existe, sem gerar.
+- O `fighter` não mexe em quadros que já têm transparência, então `--remove-bg` pode ficar no comando.
+  Sem rembg, ele recorta só o fundo ligado às bordas (`--key-mode border`) e mantém os brancos internos.
+  `--key-mode global` volta ao recorte da cor em todo o quadro.
+- Referências aprovadas para o `--ref` ficam em `art/v2_refs/`, versionadas e fora do jogo (o `src/art/loader.ts`
+  ignora essa pasta).
+
 ## Validação
 
 ```powershell

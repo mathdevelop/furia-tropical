@@ -9,6 +9,7 @@ Comandos:
   template <stage> <layer>       PNG-guia transparente com horizonte/chão/arena marcados
   stage <stage> <layer> <img>    ajusta uma imagem para art/stages/<stage>/<layer>.<ext>
   fighter <slot> <pasta>         monta art/fighters/<slot>/sheet.png + sheet.json a partir de quadros avulsos
+  export-guides [p1 p2]          exporta os quadros dos sheets como guias para o ControlNet (comfy_raw/guides)
   check                          valida tudo o que está em art/
 
 Contratos espelhados de art/README.md e src/render/fighterSheet.ts.
@@ -23,7 +24,7 @@ import sys
 from pathlib import Path
 
 try:
-    from PIL import Image, ImageDraw
+    from PIL import Image, ImageChops, ImageDraw
 except ImportError:  # pragma: no cover
     sys.exit("Pillow não está instalado. Use `uv run tools/art_pipeline/art_pipeline.py ...` ou `pip install pillow`.")
 
@@ -208,8 +209,9 @@ def find_frames(folder: Path) -> dict[str, list[Path]]:
 class BgRemover:
     """rembg (GPU CUDA se o onnxruntime-gpu oferecer, senão CPU); sem rembg, recorta a cor dos cantos."""
 
-    def __init__(self, force_cpu: bool, model: str, tolerance: int):
+    def __init__(self, force_cpu: bool, model: str, tolerance: int, key_mode: str = "border"):
         self.tolerance = tolerance
+        self.key_mode = key_mode
         self.session = None
         self.remove = None
         try:
@@ -238,23 +240,30 @@ class BgRemover:
     def __call__(self, img: Image.Image) -> Image.Image:
         if self.remove:
             return self.remove(img, session=self.session).convert("RGBA")
-        return corner_key(img, self.tolerance)
+        return corner_key(img, self.tolerance, self.key_mode)
 
 
-def corner_key(img: Image.Image, tol: int) -> Image.Image:
-    """Torna transparente a cor predominante dos 4 cantos (com tolerância), só se o quadro ainda for opaco."""
+def corner_key(img: Image.Image, tol: int, mode: str = "border") -> Image.Image:
+    """Torna transparente a cor predominante dos 4 cantos (com tolerância), só se o quadro ainda for opaco.
+
+    border (padrão): só o fundo ligado às bordas, então brancos dentro do personagem (olhos, tênis) ficam.
+    global: toda ocorrência da cor, inclusive bolsões de fundo fechados pelo corpo.
+    """
     img = img.convert("RGBA")
     if img.getchannel("A").getextrema()[0] < 255:
         return img
     w, h = img.size
     corners = [img.getpixel(p)[:3] for p in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1))]
     key = max(set(corners), key=corners.count)
-    px = img.load()
-    for yy in range(h):
-        for xx in range(w):
-            r, g, b, _ = px[xx, yy]
-            if abs(r - key[0]) <= tol and abs(g - key[1]) <= tol and abs(b - key[2]) <= tol:
-                px[xx, yy] = (0, 0, 0, 0)
+    bands = [ch.point(lambda v, k=k: 255 if abs(v - k) <= tol else 0) for ch, k in zip(img.split()[:3], key)]
+    match = ImageChops.multiply(ImageChops.multiply(bands[0], bands[1]), bands[2])  # 255 onde bate com o fundo
+    if mode == "border":
+        border = [(x, y) for x in range(w) for y in (0, h - 1)] + [(x, y) for y in range(h) for x in (0, w - 1)]
+        for xy in border:
+            if match.getpixel(xy) == 255:
+                ImageDraw.floodfill(match, xy, 128)
+        match = match.point(lambda v: 255 if v == 128 else 0)
+    img.putalpha(ImageChops.subtract(img.getchannel("A"), match))
     return img
 
 
@@ -273,6 +282,30 @@ def foot_of(img: Image.Image) -> tuple[float, float] | None:
     return cx, float(bb[3])
 
 
+def lock_feet(img: Image.Image, mask_path: Path, shifts: dict[str, int], name: str) -> Image.Image:
+    """Desloca o quadro na vertical para a base do desenho coincidir com a base do guia de mesmo nome.
+
+    Em pé a base do guia é a linha do chão (âncora); em pulos e quedas é a altura que o guia definiu.
+    """
+    if not mask_path.exists():
+        warn(f"--lock-feet: sem guia para {name}; quadro mantido como está")
+        return img
+    guide = Image.open(mask_path).convert("L")
+    if guide.size != img.size:
+        warn(f"--lock-feet: {name} tem {img.size}, o guia tem {guide.size}; quadro mantido")
+        return img
+    gb, bb = guide.point(lambda v: 255 if v > 127 else 0).getbbox(), opaque_bbox(img)
+    if not gb or not bb:
+        return img
+    dy = gb[3] - bb[3]
+    shifts[name] = dy
+    if dy == 0:
+        return img
+    out = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    out.paste(img, (0, dy))
+    return out
+
+
 def cmd_fighter(a: argparse.Namespace) -> None:
     if a.slot not in SLOTS:
         fail(f"slot deve ser um de {', '.join(SLOTS)}")
@@ -282,7 +315,15 @@ def cmd_fighter(a: argparse.Namespace) -> None:
     groups = find_frames(folder)
     if not groups:
         fail("nenhum quadro reconhecido. Use subpastas idle/, walk/, lp/... ou arquivos idle_01.png, lp_02.png...")
-    remover = BgRemover(a.cpu, a.model, a.tolerance) if a.remove_bg else None
+    remover = BgRemover(a.cpu, a.model, a.tolerance, a.key_mode) if a.remove_bg else None
+
+    guide_masks: Path | None = None
+    if a.lock_feet:
+        guide_masks = Path(a.lock_feet) if a.lock_feet != "auto" else \
+            ROOT / "tools/art_pipeline/comfy_raw/guides" / a.slot / "mask"
+        if not guide_masks.is_dir():
+            fail(f"--lock-feet: pasta de máscaras dos guias não encontrada: {guide_masks} (rode export-guides)")
+    shifts: dict[str, int] = {}
 
     frames: dict[str, list[Image.Image]] = {}
     for anim, paths in groups.items():
@@ -293,8 +334,15 @@ def cmd_fighter(a: argparse.Namespace) -> None:
                 im = remover(im)
             if not opaque_bbox(im):
                 fail(f"{p} ficou totalmente transparente (fundo removido demais? ajuste --tolerance).")
+            if guide_masks:
+                im = lock_feet(im, guide_masks / p.with_suffix(".png").name, shifts, p.stem)
             imgs.append(im)
         frames[anim] = imgs
+    if guide_masks:
+        moved = {k: v for k, v in shifts.items() if v}
+        print(f"pés travados na base dos guias ({guide_masks.relative_to(ROOT) if guide_masks.is_relative_to(ROOT) else guide_masks}): "
+              f"{len(shifts)} quadros, {len(moved)} deslocados"
+              + (f", maior {max(moved.values(), key=abs):+d}px ({max(moved, key=lambda k: abs(moved[k]))})" if moved else ""))
 
     # alinhamento: 'canvas' = todos os quadros exportados na mesma tela (pés no mesmo lugar); 'auto' = pés de cada quadro
     sizes = {im.size for imgs in frames.values() for im in imgs}
@@ -302,7 +350,7 @@ def cmd_fighter(a: argparse.Namespace) -> None:
     ref = frames.get("idle") or next(iter(frames.values()))
     ref_feet = [foot_of(im) for im in ref]
     if align == "canvas":
-        fx = statistics.median(f[0] for f in ref_feet)
+        fx = a.anchor_x if a.anchor_x is not None else statistics.median(f[0] for f in ref_feet)
         fy = max(f[1] for f in ref_feet)  # linha do chão = base dos pés em pé (pulos/quedas desenhados no lugar)
         feet = {anim: [(fx, fy)] * len(imgs) for anim, imgs in frames.items()}
     else:
@@ -373,6 +421,81 @@ def cmd_fighter(a: argparse.Namespace) -> None:
 
 
 # ---------------------------------------------------------------- validação
+
+GUIDE_MODES = ("color", "mask", "rgba")
+
+
+def cmd_export_guides(a: argparse.Namespace) -> None:
+    """Exporta os quadros atuais dos sheets como guias para ControlNet, todos numa tela fixa com a âncora no mesmo ponto."""
+    modes = [m.strip() for m in a.modes.split(",") if m.strip()]
+    if not modes or any(m not in GUIDE_MODES for m in modes):
+        fail(f"--modes aceita {', '.join(GUIDE_MODES)} (separados por vírgula)")
+    try:
+        W, H = (int(v) for v in a.size.lower().split("x"))
+    except ValueError:
+        fail("--size deve ser LARGURAxALTURA, ex.: 1024x1024")
+    if W % 8 or H % 8:
+        warn(f"{W}x{H} não é múltiplo de 8; o Stable Diffusion prefere múltiplos de 8 (ou 64)")
+    ax_out, ay_out = W // 2, H - a.floor_margin
+    only = {ANIM_BY_LOWER.get(x.strip().lower(), x.strip()) for x in a.anims.split(",")} if a.anims else None
+    out_root = Path(a.out) if a.out else ROOT / "tools/art_pipeline/comfy_raw/guides"
+    bg = a.bg.lstrip("#")
+    bg_rgb = tuple(int(bg[i:i + 2], 16) for i in (0, 2, 4))
+
+    for slot in a.slots:
+        sdir = ROOT / a.art_root / "fighters" / slot
+        meta_file = sdir / "sheet.json"
+        if not meta_file.exists():
+            fail(f"{meta_file.relative_to(ROOT)} não existe; gere o sheet com `fighter {slot} ...` primeiro")
+        meta = json.loads(meta_file.read_text(encoding="utf-8"))
+        sheet = Image.open(sdir / meta.get("image", "sheet.png")).convert("RGBA")
+        fw, fh, k = meta["frameWidth"], meta["frameHeight"], a.scale
+        sax, say = meta["anchorX"] * k, meta["anchorY"] * k
+        left, top = round(ax_out - sax), round(ay_out - say)
+        if left < 0 or top < 0 or left + fw * k > W or top + fh * k > H:
+            fail(f"{slot}: quadro {fw}x{fh} x{k} não cabe em {W}x{H} com a âncora em ({ax_out},{ay_out}); "
+                 "aumente --size ou reduza --scale/--floor-margin")
+        dirs = {m: out_root / slot / m for m in modes}
+        for d in dirs.values():
+            d.mkdir(parents=True, exist_ok=True)
+            for old in d.glob("*.png"):  # sem sobras de uma exportação anterior
+                old.unlink()
+        index, total = {}, 0
+        for name in ANIMS:
+            an = meta["animations"].get(name)
+            if not an or (only and name not in only):
+                continue
+            names = []
+            for i in range(an["frames"]):
+                fr = sheet.crop((i * fw, an["row"] * fh, (i + 1) * fw, (an["row"] + 1) * fh))
+                if k != 1:
+                    fr = fr.resize((round(fw * k), round(fh * k)), Image.LANCZOS)
+                canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+                canvas.alpha_composite(fr, (left, top))
+                fname = f"{name}_{i + 1:02d}.png"
+                if "rgba" in dirs:
+                    canvas.save(dirs["rgba"] / fname, optimize=True)
+                if "color" in dirs:
+                    flat = Image.new("RGBA", (W, H), bg_rgb + (255,))
+                    flat.alpha_composite(canvas)
+                    flat.convert("RGB").save(dirs["color"] / fname, optimize=True)
+                if "mask" in dirs:
+                    alpha = canvas.getchannel("A").point(lambda v: 255 if v >= a.mask_threshold else 0)
+                    alpha.convert("L").save(dirs["mask"] / fname, optimize=True)
+                names.append(fname)
+            index[name] = names
+            total += len(names)
+        manifest = {
+            "slot": slot, "source": str(meta_file.relative_to(ROOT)).replace("\\", "/"),
+            "width": W, "height": H, "anchorX": ax_out, "anchorY": ay_out, "scale": k,
+            "facing": meta.get("facing", "right"), "modes": modes, "background": "#" + bg, "frames": index,
+            "reimport": f"uv run tools/art_pipeline/art_pipeline.py fighter {slot} <pasta> --align canvas "
+                        f"--anchor-x {ax_out} --lock-feet --remove-bg --format webp",
+        }
+        (out_root / slot / "guides.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        rel = (out_root / slot).relative_to(ROOT) if (out_root / slot).is_relative_to(ROOT) else out_root / slot
+        print(f"{slot}: {total} quadros de {len(index)} animações em {rel} ({'/'.join(modes)}, {W}x{H}, âncora {ax_out},{ay_out})")
+
 
 def cmd_check(a: argparse.Namespace) -> None:
     art = ROOT / a.art_root
@@ -481,8 +604,16 @@ def main() -> None:
     f.add_argument("--cpu", action="store_true", help="força o rembg na CPU")
     f.add_argument("--model", default="isnet-anime", help="modelo do rembg (isnet-anime, u2net, isnet-general-use...)")
     f.add_argument("--tolerance", type=int, default=24, help="tolerância do recorte pela cor dos cantos")
+    f.add_argument("--key-mode", choices=["border", "global"], default="border",
+                   help="recorte pela cor dos cantos: border só tira o fundo ligado às bordas; global tira a cor toda")
     f.add_argument("--align", choices=["detect", "canvas", "auto"], default="detect",
                    help="canvas: quadros na mesma tela; auto: alinha pelos pés de cada quadro")
+    f.add_argument("--anchor-x", type=float,
+                   help="com --align canvas: x da âncora na tela de origem (512 nos guias do export-guides); "
+                        "padrão: centro dos pés no idle")
+    f.add_argument("--lock-feet", nargs="?", const="auto",
+                   help="alinha a base de cada quadro à base do guia de mesmo nome (máscaras do export-guides; "
+                        "padrão: comfy_raw/guides/<slot>/mask). Em pé, os pés ficam na âncora y=960")
     f.add_argument("--height", type=float, default=STANDING_HEIGHT, help="altura em pé em unidades de mundo")
     f.add_argument("--ppu", type=float, default=2.0, help="pixels do sheet por unidade (2 -> scale 0.5)")
     f.add_argument("--keep-size", action="store_true", help="não redimensiona; calcula o scale pela altura")
@@ -493,6 +624,18 @@ def main() -> None:
     f.add_argument("--format", choices=["png", "webp"], default="png", help="webp reduz bem o tamanho de sheets grandes")
     f.add_argument("--quality", type=int, default=92)
     f.set_defaults(fn=cmd_fighter)
+
+    g = sub.add_parser("export-guides", help="exporta os quadros atuais dos lutadores como guias para o ControlNet")
+    g.add_argument("slots", nargs="*", default=["p1", "p2"], help="padrão: p1 p2")
+    g.add_argument("--modes", default="color,mask", help="color (fundo liso), mask (silhueta branca no preto), rgba")
+    g.add_argument("--size", default="1024x1024", help="tela de saída (padrão 1024x1024, bom para SDXL)")
+    g.add_argument("--scale", type=float, default=2.0, help="ampliação dos quadros do sheet (padrão 2)")
+    g.add_argument("--floor-margin", type=int, default=64, help="pixels entre a âncora dos pés e a borda de baixo")
+    g.add_argument("--bg", default="#ffffff", help="cor de fundo do modo color")
+    g.add_argument("--mask-threshold", type=int, default=128, help="alfa mínimo para entrar na silhueta")
+    g.add_argument("--anims", help="só estas animações, ex.: idle,walk,lp")
+    g.add_argument("--out", help="padrão: tools/art_pipeline/comfy_raw/guides")
+    g.set_defaults(fn=cmd_export_guides)
 
     sub.add_parser("check", help="valida a pasta art/").set_defaults(fn=cmd_check)
 
