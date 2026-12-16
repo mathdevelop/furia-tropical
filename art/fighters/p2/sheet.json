@@ -1,9 +1,9 @@
 {
   "image": "sheet.webp",
-  "frameWidth": 427,
+  "frameWidth": 390,
   "frameHeight": 362,
-  "anchorX": 207,
-  "anchorY": 341,
+  "anchorX": 193,
+  "anchorY": 340,
   "scale": 0.5,
   "facing": "right",
   "smoothing": true,
@@ -11,57 +11,49 @@
     "idle": {
       "row": 0,
       "frames": 4,
-      "fps": 6
+      "fps": 8
     },
     "walk": {
       "row": 1,
       "frames": 6,
-      "fps": 10
+      "fps": 12
     },
     "walkBack": {
       "row": 2,
       "frames": 6,
-      "fps": 10
+      "fps": 12
     },
     "jump": {
       "row": 3,
-      "frames": 3,
-      "fps": 8
+      "frames": 3
     },
     "crouch": {
       "row": 4,
-      "frames": 2,
-      "fps": 20
+      "frames": 2
     },
     "block": {
       "row": 5,
-      "frames": 2,
-      "fps": 20
+      "frames": 2
     },
     "crouchBlock": {
       "row": 6,
-      "frames": 2,
-      "fps": 20
+      "frames": 2
     },
     "hurt": {
       "row": 7,
-      "frames": 3,
-      "fps": 10
+      "frames": 3
     },
     "crouchHurt": {
       "row": 8,
-      "frames": 2,
-      "fps": 10
+      "frames": 2
     },
     "knockdown": {
       "row": 9,
-      "frames": 4,
-      "fps": 8
+      "frames": 4
     },
     "down": {
       "row": 10,
-      "frames": 3,
-      "fps": 8
+      "frames": 3
     },
     "lp": {
       "row": 11,

@@ -39,8 +39,14 @@ STYLE = ("masterpiece, best quality, clean anime fighting game sprite, solo, 1bo
 LOOKS = {  # paletas de src/render/palette.ts; pesos seguram a identidade quando o IP-Adapter puxa o estilo
     "p1": "male, young man, (tan skin:1.2), short dark brown hair, (plain yellow bandana covering top of head:1.25), "
           "(red tank top:1.3), green shorts, yellow boxing gloves, white sneakers",
-    "p2": "male, young man, (dark skin:1.2), short black hair, (plain green bandana headband:1.2), "
-          "(blue tank top:1.3), orange shorts, white boxing gloves, navy blue sneakers",
+    "p2": "male, young man, (dark skin:1.2), short black hair, (bright vivid green bandana tied around head:1.5), "
+          "green cloth covering forehead and top of head, (blue tank top:1.3), orange shorts, "
+          "white boxing gloves with navy cuffs, (navy blue sneakers:1.3), white socks",
+}
+# negativos por lutador (desvios vistos no lote: bandana escura sumindo no cabelo, tênis azul-royal)
+LOOK_NEG = {
+    "p1": "",
+    "p2": "bare head, uncovered hair, dark green bandana, black bandana, long hair, royal blue sneakers, bright blue shoes",
 }
 NEGATIVE = ("lowres, worst quality, bad anatomy, bad hands, extra arms, extra legs, extra fingers, missing limbs, "
             "multiple views, cropped, out of frame, text, watermark, signature, logo, blurry, jpeg artifacts, "
@@ -275,7 +281,7 @@ def main() -> None:
     anim = guide.stem.rsplit("_", 1)[0]
     hint_pos, hint_neg = ANIM_HINTS.get(anim, ("", ""))
     a.prompt = ", ".join(x for x in (a.prompt or ", ".join(x for x in (STYLE, LOOKS[slot], hint_pos) if x), a.extra) if x)
-    a.negative = ", ".join(x for x in (a.negative or ", ".join(x for x in (NEGATIVE, hint_neg) if x),
+    a.negative = ", ".join(x for x in (a.negative or ", ".join(x for x in (NEGATIVE, LOOK_NEG.get(slot, ""), hint_neg) if x),
                                        a.extra_negative) if x)
     ref = Path(a.ref) if a.ref else guide
     ref = ref if ref.is_absolute() else ROOT / ref
