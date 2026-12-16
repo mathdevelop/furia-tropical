@@ -135,6 +135,25 @@ uv run python tools/art_pipeline/comfy_client.py --guide tools/art_pipeline/comf
 - Referências aprovadas para o `--ref` ficam em `art/v2_refs/`, versionadas e fora do jogo (o `src/art/loader.ts`
   ignora essa pasta).
 
+### Cenários no ComfyUI (`comfy_stage.py`)
+
+```
+uv run tools/art_pipeline/comfy_stage.py rio            # todas as camadas do Rio
+uv run tools/art_pipeline/comfy_stage.py rio far sky    # só algumas
+uv run tools/art_pipeline/art_pipeline.py stage rio far tools/art_pipeline/comfy_raw/stages/rio/far.png --fit exact --format webp
+```
+
+- Redesenha as camadas atuais com img2img no Illustrious, em blocos sobrepostos com emenda suave, guiado pelo
+  contorno da camada original (`controlnet-union-sdxl-1.0`, tipo canny/lineart). No fim, a camada volta ao
+  tamanho original e recebe de novo a máscara alfa original: horizonte, piso e recortes não saem do lugar.
+- Na primeira rodada as camadas de `art/stages/<cenário>/` são copiadas para `comfy_raw/stages/<cenário>/_orig/`,
+  que passa a ser a fonte de toda nova rodada. O resultado vai para `comfy_raw/stages/<cenário>/<camada>.png`.
+- Padrões calibrados no `rio/far`: `--preprocessor lineart`, `--denoise 0.72`, `--cn-strength 0.8`, `--cn-end 0.9`,
+  22 steps. Denoise mais alto ou ControlNet mais fraco inventam objetos (neve, gaivotas, nadadores).
+- Funciona bem em cenário puro (céu, morros, prédios ao fundo, piso). Em camadas com gente, texto ou carros
+  pequenos, a IA estraga esses detalhes; essas camadas ficaram com a arte anterior.
+- Importe camadas pintadas com `--format webp`: em PNG a textura passa de 2 MB por faixa. Céus ficam em `--res 1`.
+
 ## Validação
 
 ```powershell
